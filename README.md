@@ -8,7 +8,7 @@ A serverless version of NotionButBetter for Vercel. Data lives in a private **Ve
 | --- | --- |
 | Hosting | Static UI in `public/`, one catch-all function in `api/[...path].js` |
 | Storage | Private Vercel Blob. Every blob is encrypted with AES-256-GCM (key derived from `APP_SECRET`) and bound to its pathname |
-| Accounts | `POST /api/auth/register` and `/login`. Passwords are salted scrypt hashes. The session is an HS256 JWT in an `HttpOnly`, `SameSite=Strict` cookie (7 days) |
+| Accounts | `POST /api/auth/register` and `/login`. Passwords are stored as `{ v, salt, hash }`: a random 16-byte salt per password plus scrypt, with the password first HMAC'd with a server-side pepper derived from `APP_SECRET`. The session is an HS256 JWT in an `HttpOnly`, `SameSite=Strict` cookie (7 days) |
 | Project password | Chosen when the project is created. Opening a project calls `/unlock`, which checks it and returns a short-lived project JWT (8 h, kept only in memory). Without it every project endpoint answers 401, so the password is asked on every entry |
 | Joining | The owner creates a link (`https://your-app/#/join/<code>`, valid 7 days, revocable). The guest signs in, opens the link and types the project password. Both are required |
 | Sync | Yjs updates are appended to an encrypted log (`projects/<id>/updates/`). Clients poll every 3 s (15 s in a hidden tab) a tiny `tip` blob and download only what is new. The log is compacted automatically |

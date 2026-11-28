@@ -204,3 +204,17 @@ test('attachments are verified against their hash and stored encrypted', async (
   assert.equal(stored.includes(bytes), false)
   assert.ok(await readBin(`projects/${project.id}/files/${hash}.bin`))
 })
+
+test('passwords are stored as a per-password random salt plus a peppered scrypt hash', async () => {
+  await signedIn('kate1')
+  await signedIn('kate2')
+  const read = async name => (await readBin(`users/${name}.json`)).data.toString()
+  const a = JSON.parse(await read('kate1')).password
+  const b = JSON.parse(await read('kate2')).password
+  assert.equal(a.v, 2)
+  assert.match(a.salt, /^[a-f0-9]{32}$/)
+  assert.match(a.hash, /^[a-f0-9]{64}$/)
+  assert.notEqual(a.salt, b.salt)
+  assert.notEqual(a.hash, b.hash, 'same password, different salt, different hash')
+  assert.equal((await read('kate1')).includes(PASSWORD), false)
+})
