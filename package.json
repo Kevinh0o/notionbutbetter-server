@@ -1,0 +1,26 @@
+{
+  "name": "notionbutbetter-server",
+  "version": "1.0.0",
+  "description": "NotionButBetter web: serverless collaborative workspace on Vercel with Vercel Blob storage",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node dev-server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.0.0",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.3",
+    "katex": "^0.19.1",
+    "lib0": "^0.2.120",
+    "lucide-react": "^1.82.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "engines": { "node": ">=22" }
+}

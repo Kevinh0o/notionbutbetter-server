@@ -1,0 +1,107 @@
+/* Public config.json token names are kept as the palette inputs. */
+:root {
+  color-scheme: light;
+  --bg: #fbfaf7;
+  --bg2: #f0eee8;
+  --bg3: #e9e6df;
+  --hover: #e9e6df;
+  --hover2: #dedbd3;
+  --line: #dedbd3;
+  --text: #252b27;
+  --dim: #58625b;
+  --ph: #6c756d;
+  --sel: #dce9e2;
+  --danger: #a63838;
+  --scroll: #b9bfb7;
+  --accent: #35695c;
+  --focus: #347965;
+  --gold: #88640d;
+  --online: #347658;
+  --warm: #9a673e;
+  --popover: #fffdfa;
+  --backdrop: #25362f38;
+  --shadow-pop: 0 2px 5px #252b2710, 0 12px 32px #252b2723;
+  --shadow-dialog: 0 16px 56px #252b2738;
+  --tag0: #dce8ed; --tag0t: #315c6f;
+  --tag1: #dcebe0; --tag1t: #355d46;
+  --tag2: #ebe2ef; --tag2t: #654b74;
+  --tag3: #f1e5d4; --tag3t: #684c26;
+  --tag4: #e1ebe6; --tag4t: #3b6253;
+  --tag5: #e8e5de; --tag5t: #505750;
+
+  --font: 'Segoe UI', system-ui, sans-serif;
+  --font-mono: Consolas, 'Cascadia Mono', monospace;
+  --font-size: 14px;
+  --editor-fs: 16px;
+  --fs-caption: .79rem;
+  --fs-small: .89rem;
+  --lh-ui: 1.35;
+  --lh-editor: 1.57;
+  --weight-label: 600;
+  --weight-title: 700;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s10: 40px;
+  --s12: 48px;
+  --s16: 64px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
+  --control-sm: 28px;
+  --control: 34px;
+  --tree-row: 30px;
+  --tree-indent: 16px;
+  --icon-size: 16px;
+  --sidebar-w: 252px;
+  --page-w: 720px;
+  --page-gutter: clamp(27px, 5vw, 80px);
+  --topbar-h: 46px;
+  --z-handle: 3;
+  --z-sidebar: 10;
+  --z-overlay: 40;
+  --z-menu: 50;
+  --z-toast: 60;
+  --ease: 135ms ease;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #191d1b;
+  --bg2: #222723;
+  --bg3: #2b312d;
+  --hover: #2c342f;
+  --hover2: #39433c;
+  --line: #374139;
+  --text: #e9eee8;
+  --dim: #aab7ad;
+  --ph: #9aa89e;
+  --sel: #30463d;
+  --danger: #f19993;
+  --scroll: #526156;
+  --focus: #80bb9e;
+  --gold: #dfbc6a;
+  --online: #83c6a4;
+  --warm: #d2a478;
+  --popover: #242b26;
+  --backdrop: #0c110d9c;
+  --shadow-pop: 0 2px 8px #0004, 0 14px 36px #0006;
+  --shadow-dialog: 0 18px 64px #0008;
+  --tag0: #273e49; --tag0t: #b4d4e0;
+  --tag1: #294333; --tag1t: #b4d7bd;
+  --tag2: #412f48; --tag2t: #e2c9eb;
+  --tag3: #473825; --tag3t: #ecd0a5;
+  --tag4: #2c483b; --tag4t: #b3d9c7;
+  --tag5: #383d37; --tag5t: #cdd5cb;
+}
+:root[data-density=compact] {
+  --control: 30px;
+  --tree-row: 26px;
+  --lh-editor: 1.44;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --ease: 0ms; }
+}
