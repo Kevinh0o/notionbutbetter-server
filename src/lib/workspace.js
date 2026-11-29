@@ -414,12 +414,12 @@ class Workspace {
     const m = this.tasks.get(id)
     return { id, title: m.get('title') || '', status: m.get('status') || 'todo', priority: m.get('priority') || 'mid', assignee: m.get('assignee') || '', due: m.get('due') || '', order: m.get('order') || 0 }
   }
-  addTask (boardId, status, title) {
+  addTask (boardId, status, title, assignee = '') {
     const id = uid()
     this.doc.transact(() => {
       const m = new Y.Map(); this.tasks.set(id, m)
       m.set('board', boardId); m.set('title', title); m.set('status', status); m.set('priority', 'mid')
-      m.set('assignee', ''); m.set('due', ''); m.set('order', Date.now()); m.set('desc', new Y.Text())
+      m.set('assignee', assignee); m.set('due', ''); m.set('order', Date.now()); m.set('desc', new Y.Text())
     }, LOCAL)
     return id
   }

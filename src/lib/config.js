@@ -23,7 +23,7 @@ export const DEFAULT_CONFIG = {
   confirmDelete: true,
   reopenLastProject: true, // on launch, reopen the project you were in (zero clicks)
   defaultTemplate: 'default', // 'default' | 'gamedev' | 'blank'
-  defaultBoardView: 'kanban', // 'kanban' | 'list'
+  defaultBoardView: 'list', // 'kanban' | 'list'
   // Overrides theme colors. Keys: bg bg2 bg3 hover hover2 line text dim sel danger
   colors: { dark: {}, light: {} },
   // Free CSS applied last. e.g. ".trow { font-size: 15px }"

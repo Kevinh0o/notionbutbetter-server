@@ -234,32 +234,6 @@ th.plusCol { width: 38px; padding: 2px; }
 .check .delf { margin-left: auto; font-size: 16px; padding: 0 6px; }
 .dform .newBtn { margin-top: 10px; }
 
-/* TASKS (kanban) */
-.seg { display: flex; background: var(--bg3); border-radius: 6px; overflow: hidden; }
-.seg button { padding: 6px 12px; } .seg button.on { background: var(--accent); color: #fff; }
-.kanban { display: flex; gap: 14px; align-items: flex-start; overflow-x: auto; padding-bottom: 20px; }
-.col { flex: 1 1 200px; min-width: 200px; max-width: 420px; background: var(--bg2); border-radius: 8px; padding: 10px; border: 1px solid var(--line); }
-.col.over { border-color: var(--accent); }
-.col h4 { margin: 2px 4px 10px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.col h4 .pill { width: 10px; height: 10px; border-radius: 50%; }
-.col h4 .cnt { color: var(--dim); font-weight: 400; }
-.tcard { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin-bottom: 8px; cursor: grab; }
-.tcard:hover { border-color: var(--dim); }
-.tcard.dragging { opacity: .4; }
-.tcard .tt { margin-bottom: 6px; word-break: break-word; }
-.tmeta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--dim); }
-.chip { padding: 1px 7px; border-radius: 10px; font-size: 11px; background: var(--hover2); }
-.chip.high, .chip.late { background: #fde0de; color: #a12a22; } .chip.mid { background: #fdf0c9; color: #7a5a00; } .chip.low { background: #d8f2e2; color: #1d6b3d; }
-:root[data-theme=dark] .chip.high, :root[data-theme=dark] .chip.late { background: #5c2a27; color: #ffb4ae; }
-:root[data-theme=dark] .chip.mid { background: #5b4a1f; color: #f3d28a; }
-:root[data-theme=dark] .chip.low { background: #25432f; color: #9fe0b8; }
-.addt { width: 100%; text-align: left; color: var(--dim); padding: 6px 8px; border-radius: 6px; }
-.addt:hover { background: var(--hover); }
-.newt { width: 100%; background: var(--bg); border: 1px solid var(--accent); border-radius: 6px; padding: 8px; }
-table.list th { text-align: left; color: var(--dim); font-weight: 500; padding: 6px 8px; }
-table.list td { padding: 6px 8px; }
-table.list .tl { cursor: pointer; }
-
 /* POPUPS */
 .menu { position: fixed; z-index: 50; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-width: 200px; box-shadow: 0 10px 40px #0002; max-height: 80vh; overflow: auto; }
 .menu button { display: block; width: 100%; text-align: left; padding: 7px 9px; border-radius: 5px; }
@@ -276,10 +250,7 @@ table.list .tl { cursor: pointer; }
 .dlgHead h2 { margin: 0; }
 .modal h3 { font-size: 14px; margin: 16px 0 6px; }
 .modal h4 { font-size: 12px; color: var(--dim); margin: 8px 0; }
-.modal .tin { font-size: 22px; font-weight: 700; width: 100%; margin-bottom: 14px; }
-.props { display: grid; grid-template-columns: 110px 1fr; gap: 10px 8px; align-items: center; margin-bottom: 14px; }
-.props label { color: var(--dim); }
-.modal textarea.desc, .modal form textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 9px; resize: vertical; }
+.modal form textarea { width: 100%; min-height: 80px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 9px; resize: vertical; }
 .code { font-family: Consolas, monospace; background: var(--bg2); border: 1px solid var(--line); padding: 10px; border-radius: 6px; word-break: break-all; user-select: all; margin: 10px 0; }
 #toast { position: fixed; bottom: 18px; right: 20px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 6px 24px #0002; padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 99; }
 #toast.show { opacity: 1; }
