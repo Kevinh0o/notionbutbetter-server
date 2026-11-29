@@ -10,7 +10,7 @@ import * as Y from 'yjs'
 process.env.APP_SECRET = 'test-secret-test-secret-test-secret-123456'
 delete process.env.REGISTRATION_CODE
 const { default: handler } = await import('../lib/server/app.js')
-const { useDriver, fileDriver, list, readBin } = await import('../lib/server/store.js')
+const { useDriver, fileDriver, list, readBin, readJson, writeJson } = await import('../lib/server/store.js')
 const { signJwt } = await import('../lib/server/crypto.js')
 
 let server, base, dir
@@ -46,6 +46,14 @@ async function signedIn (username) {
   const c = client()
   await ok(c('POST', '/auth/register', { username, password: PASSWORD, name: username }))
   return c
+}
+
+async function makeLegacyMember (account, id) {
+  const { id: userId } = await ok(account('GET', '/auth/me'))
+  const file = `projects/${id}/members/${userId}.json`
+  const { value, etag } = await readJson(file)
+  delete value.passwordVerified
+  await writeJson(file, value, { etag })
 }
 
 test('registration validates input, sets an HttpOnly JWT cookie, and rejects duplicates', async () => {
@@ -88,34 +96,55 @@ test('cross-origin writes are refused', async () => {
   assert.equal(res.status, 403)
 })
 
-test('a project needs a password to create and to enter, every time', async () => {
+test('creating a project grants access to the owner account across sign-ins', async () => {
   const owner = await signedIn('carol')
   assert.equal((await owner('POST', '/projects', { name: 'Plan' })).status, 400)
   assert.equal((await owner('POST', '/projects', { name: 'Plan', password: 'short' })).status, 400)
   const project = await ok(owner('POST', '/projects', { name: 'Plan', password: PASSWORD }))
-  assert.equal(project.locked, true)
+  assert.equal(project.locked, false)
   assert.equal(project.password, undefined)
-  assert.deepEqual((await ok(owner('GET', '/projects'))).projects.map(p => p.name), ['Plan'])
-  // without the project token every project endpoint is closed, even for the owner
-  assert.equal((await owner('GET', `/projects/${project.id}/info`)).status, 401)
-  assert.equal((await owner('POST', `/projects/${project.id}/pull`, {})).status, 401)
-  assert.equal((await owner('POST', `/projects/${project.id}/unlock`, { password: 'wrong password' })).status, 403)
-  const { token } = await ok(owner('POST', `/projects/${project.id}/unlock`, { password: PASSWORD }))
-  const info = await ok(owner('GET', `/projects/${project.id}/info`, null, { 'x-project-token': token }))
-  assert.equal(info.role, 'owner')
-  // a token for another project is useless here
-  const other = await ok(owner('POST', '/projects', { name: 'Other', password: PASSWORD }))
-  const otherToken = (await ok(owner('POST', `/projects/${other.id}/unlock`, { password: PASSWORD }))).token
-  assert.equal((await owner('GET', `/projects/${project.id}/info`, null, { 'x-project-token': otherToken })).status, 401)
-  // outsiders cannot even tell the project exists
+  assert.deepEqual((await ok(owner('GET', '/projects'))).projects, [project])
+  const url = suffix => `/projects/${project.id}/${suffix}`
+  assert.equal((await ok(owner('GET', url('info')))).role, 'owner')
+  await ok(owner('POST', '/auth/logout'))
+  assert.equal((await owner('GET', url('info'))).status, 401)
+  const otherDevice = client()
+  await ok(otherDevice('POST', '/auth/login', { username: 'carol', password: PASSWORD }))
+  assert.equal((await ok(otherDevice('GET', url('info')))).role, 'owner')
   const stranger = await signedIn('dave')
-  assert.equal((await stranger('POST', `/projects/${project.id}/unlock`, { password: PASSWORD })).status, 404)
-  assert.equal((await stranger('GET', `/projects/${project.id}/info`, null, { 'x-project-token': token })).status, 404)
+  assert.equal((await stranger('POST', url('unlock'), { password: PASSWORD })).status, 404)
+  assert.equal((await stranger('GET', url('info'))).status, 404)
+})
+
+test('existing members confirm the password once per project', async () => {
+  const owner = await signedIn('legacyowner')
+  const first = await ok(owner('POST', '/projects', { name: 'First legacy project', password: PASSWORD }))
+  const second = await ok(owner('POST', '/projects', { name: 'Second legacy project', password: PASSWORD }))
+  await makeLegacyMember(owner, first.id)
+  await makeLegacyMember(owner, second.id)
+  const url = suffix => `/projects/${first.id}/${suffix}`
+  const listed = await ok(owner('GET', '/projects'))
+  assert.ok(listed.projects.every(project => project.locked))
+  assert.equal((await owner('GET', url('info'))).status, 423)
+  assert.equal((await owner('POST', url('pull'), {})).status, 423)
+  assert.equal((await owner('POST', url('unlock'), {})).status, 423)
+  assert.equal((await owner('POST', url('unlock'), { password: 'wrong password' })).status, 403)
+  assert.equal((await owner('GET', url('info'))).status, 423)
+  await Promise.all([
+    ok(owner('POST', url('unlock'), { password: PASSWORD })),
+    ok(owner('POST', url('unlock'), { password: PASSWORD }))
+  ])
+  const otherDevice = client()
+  await ok(otherDevice('POST', '/auth/login', { username: 'legacyowner', password: PASSWORD }))
+  assert.equal((await ok(otherDevice('GET', url('info')))).role, 'owner')
+  assert.equal((await ok(otherDevice('GET', '/projects'))).projects.find(project => project.id === first.id).locked, false)
+  assert.equal((await otherDevice('GET', `/projects/${second.id}/info`)).status, 423)
 })
 
 test('wrong project passwords are throttled', async () => {
   const owner = await signedIn('erin')
   const project = await ok(owner('POST', '/projects', { name: 'Throttle', password: PASSWORD }))
+  await makeLegacyMember(owner, project.id)
   for (let i = 0; i < 5; i++) assert.equal((await owner('POST', `/projects/${project.id}/unlock`, { password: 'nope nope nope' })).status, 403)
   assert.equal((await owner('POST', `/projects/${project.id}/unlock`, { password: PASSWORD })).status, 429)
 })
@@ -123,48 +152,47 @@ test('wrong project passwords are throttled', async () => {
 test('copy-and-paste invitation links add members only with the project password, and can be revoked', async () => {
   const owner = await signedIn('frank')
   const project = await ok(owner('POST', '/projects', { name: 'Team', password: PASSWORD }))
-  const { token } = await ok(owner('POST', `/projects/${project.id}/unlock`, { password: PASSWORD }))
-  const auth = { 'x-project-token': token }
-  const invite = await ok(owner('POST', `/projects/${project.id}/invites`, null, auth))
+  const invite = await ok(owner('POST', `/projects/${project.id}/invites`))
   assert.match(invite.code, /^[a-f0-9]{32}\.[a-f0-9]{16}\.[a-f0-9]{48}$/)
   const guest = await signedIn('grace')
   assert.equal((await guest('POST', '/projects/join', { link: 'nonsense', password: PASSWORD })).status, 400)
-  assert.equal((await guest('POST', '/projects/join', { link: invite.code.slice(0, -1) + '0', password: PASSWORD })).status, 400)
+  const altered = invite.code.slice(0, -1) + (invite.code.endsWith('0') ? '1' : '0')
+  assert.equal((await guest('POST', '/projects/join', { link: altered, password: PASSWORD })).status, 400)
   assert.equal((await guest('POST', '/projects/join', { link: `https://app.example/#/join/${invite.code}`, password: 'wrong password' })).status, 403)
   const joined = await ok(guest('POST', '/projects/join', { link: `https://app.example/#/join/${invite.code}`, password: PASSWORD }))
   assert.equal(joined.role, 'editor')
-  const guestToken = (await ok(guest('POST', `/projects/${project.id}/unlock`, { password: PASSWORD }))).token
-  const info = await ok(guest('GET', `/projects/${project.id}/info`, null, { 'x-project-token': guestToken }))
+  assert.equal(joined.locked, false)
+  const info = await ok(guest('GET', `/projects/${project.id}/info`))
   assert.deepEqual(info.members.map(m => m.username).sort(), ['frank', 'grace'])
   assert.equal(info.invites, undefined)
-  assert.equal((await guest('POST', `/projects/${project.id}/invites`, null, { 'x-project-token': guestToken })).status, 403)
+  assert.equal((await guest('POST', `/projects/${project.id}/invites`)).status, 403)
   // revoked links stop working
-  const second = await ok(owner('POST', `/projects/${project.id}/invites`, null, auth))
-  assert.equal((await ok(owner('GET', `/projects/${project.id}/info`, null, auth))).invites.length, 2)
-  await ok(owner('DELETE', `/projects/${project.id}/invites/${second.id}`, null, auth))
+  const second = await ok(owner('POST', `/projects/${project.id}/invites`))
+  assert.equal((await ok(owner('GET', `/projects/${project.id}/info`))).invites.length, 2)
+  await ok(owner('DELETE', `/projects/${project.id}/invites/${second.id}`))
   const late = await signedIn('heidi')
   assert.equal((await late('POST', '/projects/join', { link: second.code, password: PASSWORD })).status, 400)
-  // removing a member closes the project even with a still-valid token
+  // Removing a member closes the project even with a valid account session.
   const guestId = info.members.find(m => m.username === 'grace').id
-  await ok(owner('DELETE', `/projects/${project.id}/members/${guestId}`, null, auth))
-  assert.equal((await guest('GET', `/projects/${project.id}/info`, null, { 'x-project-token': guestToken })).status, 404)
+  await ok(owner('DELETE', `/projects/${project.id}/members/${guestId}`))
+  assert.equal((await guest('GET', `/projects/${project.id}/info`)).status, 404)
+  assert.equal((await guest('POST', `/projects/${project.id}/unlock`, { password: PASSWORD })).status, 404)
   assert.deepEqual((await ok(guest('GET', '/projects'))).projects, [])
 })
 
 test('documents sync between members through the update log, with compaction', async () => {
   const owner = await signedIn('ivan')
   const project = await ok(owner('POST', '/projects', { name: 'Docs', password: PASSWORD }))
-  const auth = { 'x-project-token': (await ok(owner('POST', `/projects/${project.id}/unlock`, { password: PASSWORD }))).token }
   const url = suffix => `/projects/${project.id}/${suffix}`
-  assert.equal((await owner('POST', url('push'), { update: Buffer.from([255, 255, 255, 255, 255, 1, 2, 3]).toString('base64') }, auth)).status, 400)
-  assert.equal((await owner('POST', url('push'), { update: 'not base64!' }, auth)).status, 400)
-  const first = await ok(owner('POST', url('pull'), { seen: [], tip: null }, auth))
+  assert.equal((await owner('POST', url('push'), { update: Buffer.from([255, 255, 255, 255, 255, 1, 2, 3]).toString('base64') })).status, 400)
+  assert.equal((await owner('POST', url('push'), { update: 'not base64!' })).status, 400)
+  const first = await ok(owner('POST', url('pull'), { seen: [], tip: null }))
   assert.equal(first.update, null)
-  await ok(owner('POST', url('push'), { update: textUpdate('hello') }, auth))
+  await ok(owner('POST', url('push'), { update: textUpdate('hello') }))
   const doc = new Y.Doc()
   let state = { seen: [], tip: first.tip }
   const sync = async () => {
-    const r = await ok(owner('POST', url('pull'), state, auth))
+    const r = await ok(owner('POST', url('pull'), state))
     if (r.update) Y.applyUpdate(doc, Buffer.from(r.update, 'base64'))
     if (r.names) state.seen = [...new Set([...state.seen, ...r.covered])].filter(n => r.names.includes(n))
     state.tip = r.tip
@@ -176,14 +204,14 @@ test('documents sync between members through the update log, with compaction', a
   for (let i = 0; i < 70; i++) {
     const peer = new Y.Doc()
     peer.getText('p' + i).insert(0, 'x' + i)
-    await ok(owner('POST', url('push'), { update: Buffer.from(Y.encodeStateAsUpdate(peer)).toString('base64') }, auth))
+    await ok(owner('POST', url('push'), { update: Buffer.from(Y.encodeStateAsUpdate(peer)).toString('base64') }))
   }
   await sync()
   assert.equal(doc.getText('p69').toString(), 'x69')
   assert.equal((await list(`projects/${project.id}/updates/`)).length, 1, 'log compacted into a single blob')
   // a brand new device reads the compacted state from scratch
   const fresh = new Y.Doc()
-  const full = await ok(owner('POST', url('pull'), { seen: [], tip: null }, auth))
+  const full = await ok(owner('POST', url('pull'), { seen: [], tip: null }))
   Y.applyUpdate(fresh, Buffer.from(full.update, 'base64'))
   assert.equal(fresh.getText('p3').toString(), 'x3')
   assert.equal(fresh.getText('t').toString(), 'hello')
@@ -192,14 +220,13 @@ test('documents sync between members through the update log, with compaction', a
 test('attachments are verified against their hash and stored encrypted', async () => {
   const owner = await signedIn('judy')
   const project = await ok(owner('POST', '/projects', { name: 'Files', password: PASSWORD }))
-  const auth = { 'x-project-token': (await ok(owner('POST', `/projects/${project.id}/unlock`, { password: PASSWORD }))).token }
   const bytes = Buffer.from('secret attachment body')
   const hash = crypto.createHash('sha256').update(bytes).digest('hex')
   const url = `/projects/${project.id}/files/${hash}`
-  assert.equal((await owner('PUT', url, { data: Buffer.from('other').toString('base64') }, auth)).status, 400)
-  await ok(owner('PUT', url, { data: bytes.toString('base64') }, auth))
-  await ok(owner('PUT', url, { data: bytes.toString('base64') }, auth))
-  assert.equal(Buffer.from((await ok(owner('GET', url, null, auth))).data, 'base64').toString(), 'secret attachment body')
+  assert.equal((await owner('PUT', url, { data: Buffer.from('other').toString('base64') })).status, 400)
+  await ok(owner('PUT', url, { data: bytes.toString('base64') }))
+  await ok(owner('PUT', url, { data: bytes.toString('base64') }))
+  assert.equal(Buffer.from((await ok(owner('GET', url))).data, 'base64').toString(), 'secret attachment body')
   const stored = fs.readFileSync(path.join(dir, `projects/${project.id}/files/${hash}.bin`))
   assert.equal(stored.includes(bytes), false)
   assert.ok(await readBin(`projects/${project.id}/files/${hash}.bin`))

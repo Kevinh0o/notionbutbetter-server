@@ -20,10 +20,6 @@ function Root () {
       await w.init(isCreator, template, password)
       setWs(w)
       return w
-    } catch (error) {
-      if (p.locked) throw error
-      alert(t('err.loadProject', { file: p.file, error: error.message }))
-      return null
     } finally { opening.current = false }
   }
   // "← Projects" clears the marker, so the next launch lands on the project list.
@@ -41,7 +37,7 @@ function Root () {
     booted.current = true
     const p = config.reopenLastProject && A.settings.profile.name &&
       A.settings.projects.find(x => x.id === A.settings.lastProjectId)
-    if (p && !p.locked) openProject(p, false)
+    if (p && !p.locked) openProject(p, false).catch(error => alert(t('err.loadProject', { file: p.file, error: error.message })))
   }, [])
 
   if (ws) return <Shell key={ws.project.id} ws={ws} onLeave={leave} />

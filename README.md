@@ -9,8 +9,8 @@ A serverless version of NotionButBetter for Vercel. Data lives in a private **Ve
 | Hosting | Static UI in `public/`, one catch-all function in `api/index.js` (routed by a rewrite in `vercel.json`) |
 | Storage | Private Vercel Blob. Every blob is encrypted with AES-256-GCM (key derived from `APP_SECRET`) and bound to its pathname |
 | Accounts | `POST /api/auth/register` and `/login`. Passwords are stored as `{ v, salt, hash }`: a random 16-byte salt per password plus scrypt, with the password first HMAC'd with a server-side pepper derived from `APP_SECRET`. The session is an HS256 JWT in an `HttpOnly`, `SameSite=Strict` cookie (7 days) |
-| Project password | Chosen when the project is created. Opening a project calls `/unlock`, which checks it and returns a short-lived project JWT (8 h, kept only in memory). Without it every project endpoint answers 401, so the password is asked on every entry |
-| Joining | The owner creates a link (`https://your-app/#/join/<code>`, valid 7 days, revocable). The guest signs in, opens the link and types the project password. Both are required |
+| Project password | Creation and successful invitation acceptance verify the member's account for that project. Existing members confirm the password once through `/unlock`. Subsequent access requires a valid account session and verified membership, including after signing in on another device |
+| Joining | The owner creates a link (`https://your-app/#/join/<code>`, valid 7 days, revocable). The guest signs in, opens the link and types the project password. The invitation and password are both required |
 | Sync | Yjs updates are appended to an encrypted log (`projects/<id>/updates/`). Clients poll every 3 s (15 s in a hidden tab) a tiny `tip` blob and download only what is new. The log is compacted automatically |
 | Safety nets | ETag-conditional writes, per-account and per-project lockout after 5 wrong passwords, same-origin check on writes, strict CSP |
 

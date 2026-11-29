@@ -37,14 +37,18 @@ export default function Home ({ onOpen }) {
   const open = async (p, creator = false, password) => {
     if (!p) return
     rememberProject(p); force()
-    if (p.locked && password === undefined) {
+    let opened
+    try {
+      opened = await onOpen(p, creator, tpl, password)
+    } catch (error) {
+      if (error.status !== 423 || password !== undefined) throw error
       ui.openModal(close => <UnlockDialog close={close} name={p.name} operation={async value => {
         if (!await open(p, false, value)) throw new Error(t('err.loadProject', { file: p.file, error: '' }))
       }} />)
       return
     }
-    const opened = await onOpen(p, creator, tpl, password)
     if (opened) {
+      p.locked = false
       const next = { ...recent, [p.id]: Date.now() }
       setRecent(next)
       try { localStorage.setItem('nbb.recentProjects', JSON.stringify(next)) } catch {}
@@ -55,16 +59,14 @@ export default function Home ({ onOpen }) {
     if (secret.length < 8) { ui.toast(t('home.passwordShort')); return }
     if (secret !== confirmSecret) { ui.toast(t('home.passwordMismatch')); return }
     const created = await window.nbb.create(pname.trim(), secret)
-    const password = secret
     setSecret(''); setConfirmSecret('')
-    await open(created, true, password)
+    await open(created, true)
   })
   const join = () => run(async () => {
     const joined = await window.nbb.join(code.trim(), joinPassword)
-    const password = joinPassword
     try { sessionStorage.removeItem('nbb.join') } catch {}
     setCode(''); setJoinPassword(''); setMode('')
-    await open(joined, false, password)
+    await open(joined)
   })
   const signOut = async () => {
     try { await window.nbb.auth.logout() } catch {}

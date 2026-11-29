@@ -17,10 +17,9 @@ const unsupported = () => Promise.reject(new Error('This action is only availabl
 const remember = (key, value) => { try { localStorage.setItem(key, value) } catch {} }
 const recall = key => { try { return localStorage.getItem(key) } catch { return null } }
 
-async function request (method, path, body, token) {
+async function request (method, path, body) {
   const headers = {}
   if (body !== undefined) headers['content-type'] = 'application/json'
-  if (token) headers['x-project-token'] = token
   let res
   try {
     res = await fetch('/api' + path, { method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body) })
@@ -29,7 +28,7 @@ async function request (method, path, body, token) {
   try { data = await res.json() } catch {}
   if (!res.ok) {
     if (res.status === 401 && /^Sign in/.test(data?.error || '') && !path.startsWith('/auth/')) window.dispatchEvent(new Event('nbb:signed-out'))
-    throw new Error(data?.error || `Request failed (${res.status})`)
+    throw Object.assign(new Error(data?.error || `Request failed (${res.status})`), { status: res.status })
   }
   return data
 }
@@ -52,12 +51,12 @@ const session = id => {
   return current
 }
 async function refreshInfo (s) {
-  s.info = await request('GET', `/projects/${s.id}/info`, undefined, s.token)
+  s.info = await request('GET', `/projects/${s.id}/info`)
   s.infoAt = Date.now()
   if (!s.closed) emit({ id: s.id, status: statusOf(s) })
 }
 async function pull (s) {
-  const r = await request('POST', `/projects/${s.id}/pull`, { seen: s.seen, tip: s.tip }, s.token)
+  const r = await request('POST', `/projects/${s.id}/pull`, { seen: s.seen, tip: s.tip })
   if (r.names) s.seen = [...new Set([...s.seen, ...r.covered])].filter(name => r.names.includes(name))
   s.tip = r.tip
   return { update: r.update ? fromB64(r.update) : null, more: r.more }
@@ -95,13 +94,12 @@ document.addEventListener('visibilitychange', () => {
 async function upload (s, bytes) {
   if (bytes.length > MAX_FILE) throw new Error('Attachments are limited to 3 MB in the web version')
   const hash = hex(await crypto.subtle.digest('SHA-256', bytes))
-  await request('PUT', `/projects/${s.id}/files/${hash}`, { data: toB64(bytes) }, s.token)
+  await request('PUT', `/projects/${s.id}/files/${hash}`, { data: toB64(bytes) })
   return hash
 }
-const files = new Map()
 async function download (s, hash) {
-  if (!files.has(hash)) files.set(hash, fromB64((await request('GET', `/projects/${s.id}/files/${hash}`, undefined, s.token)).data))
-  return files.get(hash)
+  if (!s.files.has(hash)) s.files.set(hash, fromB64((await request('GET', `/projects/${s.id}/files/${hash}`)).data))
+  return s.files.get(hash)
 }
 function storeAttachment (s, page, name, mime, bytes) {
   return upload(s, bytes).then(hash => {
@@ -167,8 +165,8 @@ const api = {
   hide: id => request('POST', `/projects/${id}/hide`, {}),
   async open (id, password) {
     if (current) throw new Error('Close the current project before opening another')
-    const { token } = await request('POST', `/projects/${id}/unlock`, { password: password ?? '' })
-    const s = { id, token, seen: [], tip: null, info: null, infoAt: 0, error: null, lastSaved: null, closed: false, doc: null, timer: null }
+    if (password != null) await request('POST', `/projects/${id}/unlock`, { password })
+    const s = { id, seen: [], tip: null, info: null, infoAt: 0, error: null, lastSaved: null, closed: false, doc: null, timer: null, files: new Map() }
     current = s
     try {
       const first = await pull(s)
@@ -182,13 +180,12 @@ const api = {
     s.closed = true
     clearTimeout(s.timer)
     current = null
-    files.clear()
     return Promise.resolve()
   },
   bind (id, doc) { session(id).doc = doc },
   async update (id, update) {
     const s = session(id)
-    const { name } = await request('POST', `/projects/${id}/push`, { update: toB64(update) }, s.token)
+    const { name } = await request('POST', `/projects/${id}/push`, { update: toB64(update) })
     s.seen.push(name)
     s.lastSaved = { at: Date.now(), size: update.length }
     s.error = null
@@ -198,18 +195,18 @@ const api = {
   finishClose: () => Promise.resolve(),
   async invite (id) {
     const s = session(id)
-    const { code } = await request('POST', `/projects/${id}/invites`, undefined, s.token)
+    const { code } = await request('POST', `/projects/${id}/invites`)
     await refreshInfo(s)
     return `${location.origin}/#/join/${code}`
   },
   async revoke (id, invite) {
     const s = session(id)
-    await request('DELETE', `/projects/${id}/invites/${invite}`, undefined, s.token)
+    await request('DELETE', `/projects/${id}/invites/${invite}`)
     await refreshInfo(s)
   },
   async removeMember (id, member) {
     const s = session(id)
-    await request('DELETE', `/projects/${id}/members/${member}`, undefined, s.token)
+    await request('DELETE', `/projects/${id}/members/${member}`)
     await refreshInfo(s)
   },
   decideAdmission: unsupported,
